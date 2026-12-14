@@ -61,6 +61,47 @@ app.post("/tasks", (req, res) => {
   res.status(201).json(task);
 });
 
+// UPDATE: change a task's title and/or done
+app.put("/tasks/:id", (req, res) => {
+  const task = findTask(req.params.id);
+  if (!task) return notFound(res, req.params.id);
+
+  const body = req.body ?? {};
+  const hasTitle = "title" in body;
+  const hasDone = "done" in body;
+
+  if (!hasTitle && !hasDone) {
+    return res.status(400).json({ error: "body must include title and/or done" });
+  }
+  if (hasTitle && !isValidTitle(body.title)) {
+    return res.status(400).json({ error: "title must be a non-empty string" });
+  }
+  if (hasDone && typeof body.done !== "boolean") {
+    return res.status(400).json({ error: "done must be true or false" });
+  }
+
+  if (hasTitle) task.title = body.title.trim();
+  if (hasDone) task.done = body.done;
+  res.json(task);
+});
+
+// DELETE: remove a task
+app.delete("/tasks/:id", (req, res) => {
+  const task = findTask(req.params.id);
+  if (!task) return notFound(res, req.params.id);
+  tasks = tasks.filter((t) => t !== task);
+  res.status(204).end();
+});
+
+// Malformed JSON bodies -> 400 with a JSON error (instead of an HTML page)
+app.use((err, req, res, next) => {
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "request body is not valid JSON" });
+  }
+  console.error(err);
+  res.status(500).json({ error: "internal server error" });
+});
+
 app.listen(PORT, () => {
   console.log(`Task API listening on http://localhost:${PORT}`);
 });
