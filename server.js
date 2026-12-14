@@ -1,9 +1,14 @@
 const express = require("express");
+const swaggerUi = require("swagger-ui-express");
+const openapi = require("./openapi.json");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
+
+// Interactive docs: every endpoint with a "Try it out" button
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(openapi));
 
 // In-memory "database": lives only as long as the process does
 let tasks = [
