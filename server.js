@@ -11,11 +11,12 @@ app.use(express.json());
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(openapi));
 
 // In-memory "database": lives only as long as the process does
-let tasks = [
+const SEED_TASKS = [
   { id: 1, title: "Read the BE-01 brief", done: true },
   { id: 2, title: "Build the CRUD endpoints", done: false },
   { id: 3, title: "Publish to GitHub", done: false },
 ];
+let tasks = SEED_TASKS.map((t) => ({ ...t }));
 
 function findTask(id) {
   return tasks.find((t) => t.id === Number(id));
@@ -35,7 +36,7 @@ function nextId() {
 
 // Describes the API: the "front door"
 app.get("/", (req, res) => {
-  res.json({ name: "Task API", version: "1.0", endpoints: ["/tasks"] });
+  res.json({ name: "Task API", version: "1.0", endpoints: ["/tasks", "/stats", "/reset", "/health", "/docs"] });
 });
 
 // Liveness check used by monitoring tools
@@ -43,8 +44,33 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
-// READ: all tasks
+// READ: all tasks, optionally filtered by ?done=true|false and ?search=word
 app.get("/tasks", (req, res) => {
+  const { done, search } = req.query;
+  let result = tasks;
+
+  if (done !== undefined) {
+    if (done !== "true" && done !== "false") {
+      return res.status(400).json({ error: "done must be true or false" });
+    }
+    result = result.filter((t) => t.done === (done === "true"));
+  }
+  if (search) {
+    const needle = String(search).toLowerCase();
+    result = result.filter((t) => t.title.toLowerCase().includes(needle));
+  }
+  res.json(result);
+});
+
+// Stats computed by the server, not just stored
+app.get("/stats", (req, res) => {
+  const done = tasks.filter((t) => t.done).length;
+  res.json({ total: tasks.length, done, open: tasks.length - done });
+});
+
+// Restore the 3 example tasks (handy for demos)
+app.post("/reset", (req, res) => {
+  tasks = SEED_TASKS.map((t) => ({ ...t }));
   res.json(tasks);
 });
 

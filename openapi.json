@@ -8,7 +8,8 @@
   "servers": [{ "url": "http://localhost:3000" }],
   "tags": [
     { "name": "meta", "description": "API info and health" },
-    { "name": "tasks", "description": "CRUD on tasks" }
+    { "name": "tasks", "description": "CRUD on tasks" },
+    { "name": "extras", "description": "Optional extras: stats and reset" }
   ],
   "paths": {
     "/": {
@@ -35,7 +36,11 @@
     "/tasks": {
       "get": {
         "tags": ["tasks"],
-        "summary": "List all tasks",
+        "summary": "List all tasks (optionally filtered)",
+        "parameters": [
+          { "name": "done", "in": "query", "required": false, "description": "Only finished (true) or open (false) tasks", "schema": { "type": "string", "enum": ["true", "false"] } },
+          { "name": "search", "in": "query", "required": false, "description": "Only tasks whose title contains this text (case-insensitive)", "schema": { "type": "string" } }
+        ],
         "responses": {
           "200": {
             "description": "Every task",
@@ -53,6 +58,24 @@
         "responses": {
           "201": { "description": "Task created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
           "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "tags": ["extras"],
+        "summary": "Count total, done and open tasks",
+        "responses": {
+          "200": { "description": "Task counts", "content": { "application/json": { "example": { "total": 3, "done": 1, "open": 2 } } } }
+        }
+      }
+    },
+    "/reset": {
+      "post": {
+        "tags": ["extras"],
+        "summary": "Restore the 3 example tasks",
+        "responses": {
+          "200": { "description": "The restored list", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } } } } }
         }
       }
     },
