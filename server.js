@@ -81,13 +81,12 @@ app.get("/tasks/:id", async (req, res) => {
 });
 
 // CREATE: a new task (the server never trusts the client)
-app.post("/tasks", (req, res) => {
+app.post("/tasks", async (req, res) => {
   const { title } = req.body ?? {};
   if (!isValidTitle(title)) {
     return res.status(400).json({ error: "title is required and must be a non-empty string" });
   }
-  const task = { id: nextId(), title: title.trim(), done: false };
-  tasks.push(task);
+  const task = await repo.create(title.trim()); // INSERT INTO tasks ...
   res.status(201).json(task);
 });
 

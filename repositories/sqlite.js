@@ -64,6 +64,12 @@ function createSqliteRepository(db = openDatabase()) {
       return toTask(db.prepare("SELECT id, title, done FROM tasks WHERE id = ?").get(id));
     },
 
+    async create(title) {
+      // RETURNING hands back the new row, id included, in one round trip
+      const row = db.prepare("INSERT INTO tasks (title, done) VALUES (?, 0) RETURNING id, title, done").get(title);
+      return toTask(row);
+    },
+
     async stats() {
       const row = db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(done), 0) AS done FROM tasks").get();
       return { total: row.total, done: row.done, open: row.total - row.done };
