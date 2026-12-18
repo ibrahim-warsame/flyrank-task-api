@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "db:docker": "docker run --name taskdb -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=tasks -p 5432:5432 -v taskdata:/var/lib/postgresql/data -d postgres",
-    "db:local": "pglite-server --db=./.pgdata --port=5432 --max-connections=10"
+    "db:local": "pglite-server --db=./.pgdata --port=5432 --max-connections=10",
+    "test": "node --test tests/"
   },
   "keywords": [],
   "author": "",
