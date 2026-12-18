@@ -27,6 +27,11 @@ async function seed(pool) {
   }
 }
 
+// Escape % and _ so a search for "50%" means the text "50%", not a wildcard.
+function escapeLike(text) {
+  return text.replace(/[\\%_]/g, (c) => "\\" + c);
+}
+
 async function createPostgresRepository(connectionString = process.env.DATABASE_URL) {
   if (!connectionString) throw new Error("DATABASE_URL is not set (copy .env.example to .env)");
   const pool = new Pool({ connectionString });
@@ -34,6 +39,28 @@ async function createPostgresRepository(connectionString = process.env.DATABASE_
 
   return {
     name: "postgres",
+
+    // $1, $2 ... are parameter placeholders: values travel separately from the SQL text
+    async list({ done, search } = {}) {
+      const where = [];
+      const params = [];
+      if (done !== undefined) {
+        params.push(done);
+        where.push(`done = $${params.length}`);
+      }
+      if (search) {
+        params.push(`%${escapeLike(search)}%`);
+        where.push(`title ILIKE $${params.length}`);
+      }
+      const sql = `SELECT id, title, done FROM tasks${where.length ? " WHERE " + where.join(" AND ") : ""} ORDER BY id`;
+      return (await pool.query(sql, params)).rows;
+    },
+
+    async get(id) {
+      if (!Number.isInteger(id)) return null; // "abc" is not a valid id, so: not found
+      const { rows } = await pool.query("SELECT id, title, done FROM tasks WHERE id = $1", [id]);
+      return rows[0] ?? null;
+    },
 
     async close() {
       await pool.end();
