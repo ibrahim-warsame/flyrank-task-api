@@ -3,7 +3,7 @@
   "info": {
     "title": "Task API",
     "version": "1.0",
-    "description": "A small in-memory to-do API: full CRUD on tasks. Data resets when the server restarts."
+    "description": "A small to-do API: full CRUD on tasks. Tasks are stored in a database, so they survive restarts."
   },
   "servers": [{ "url": "http://localhost:3000" }],
   "tags": [
