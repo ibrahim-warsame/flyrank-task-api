@@ -8,6 +8,7 @@ The same repo grows assignment by assignment. The API stays the same; only the p
 |---|---|---|
 | **BE-01** First CRUD API | an array in memory (gone on restart) | tag [`a1-in-memory`](../../tree/a1-in-memory) |
 | **BE-02** Connecting to the database | a SQLite file, `tasks.db` (survives restarts) | `main` ([section below](#be-02-sqlite)) |
+| **BE-04** Containerize your stack | PostgreSQL in Docker | `main` ([section below](#be-04-postgres-in-docker)) |
 
 ![Swagger UI showing every endpoint](docs/swagger.png)
 
@@ -112,6 +113,18 @@ UPDATE tasks SET done = 1;
 ```
 
 Straight after it, `GET /stats` returned `{"total":3,"done":3,"open":0}`, and after `DELETE FROM tasks WHERE done = 1;` the API's `GET /tasks` returned `[]`. The server keeps no copy of the data, so it shows whatever is in the database. The full output is in [docs/sqlite-exploration.md](docs/sqlite-exploration.md).
+
+## BE-04: Postgres in Docker
+
+Start a real PostgreSQL server in a container, with a named volume so the data outlives the container:
+
+```bash
+docker run --name taskdb -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=tasks \
+  -p 5432:5432 -v taskdata:/var/lib/postgresql/data -d postgres
+# same thing: npm run db:docker
+docker ps                                          # taskdb is running
+docker exec -it taskdb psql -U postgres -d tasks   # a SQL prompt inside the container
+```
 
 ## Project structure
 

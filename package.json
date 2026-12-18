@@ -4,7 +4,9 @@
   "description": "FlyRank Task API: Express CRUD + Swagger UI, stored in SQLite (BE-02)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "db:docker": "docker run --name taskdb -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=tasks -p 5432:5432 -v taskdata:/var/lib/postgresql/data -d postgres",
+    "db:local": "pglite-server --db=./.pgdata --port=5432 --max-connections=10"
   },
   "keywords": [],
   "author": "",
@@ -12,9 +14,14 @@
   "type": "commonjs",
   "dependencies": {
     "express": "^5.3.0",
+    "pg": "^8.23.1",
     "swagger-ui-express": "^5.0.1"
   },
   "engines": {
     "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4"
   }
 }

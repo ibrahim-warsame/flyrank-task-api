@@ -1,6 +1,11 @@
 node_modules/
+
+# Secrets: the real connection string lives here, never in Git
 .env
 
 # SQLite database file (created on first run)
 tasks.db
 tasks.db-*
+
+# Local PGlite data folder (npm run db:local)
+.pgdata/
