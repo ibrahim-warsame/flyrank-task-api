@@ -70,6 +70,29 @@ function createSqliteRepository(db = openDatabase()) {
       return toTask(row);
     },
 
+    // Only the fields that were sent change; COALESCE keeps the old value for the rest.
+    async update(id, { title, done }) {
+      const row = db
+        .prepare(
+          `UPDATE tasks SET title = COALESCE(?, title), done = COALESCE(?, done)
+           WHERE id = ? RETURNING id, title, done`
+        )
+        .get(title ?? null, done === undefined ? null : done ? 1 : 0, id);
+      return toTask(row); // null when no row has that id
+    },
+
+    async remove(id) {
+      const result = db.prepare("DELETE FROM tasks WHERE id = ?").run(id);
+      return result.changes > 0;
+    },
+
+    // Restore the 3 example tasks (ids start from 1 again)
+    async reset() {
+      db.exec("DELETE FROM tasks; DELETE FROM sqlite_sequence WHERE name = 'tasks';");
+      seed(db);
+      return this.list();
+    },
+
     async stats() {
       const row = db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(done), 0) AS done FROM tasks").get();
       return { total: row.total, done: row.done, open: row.total - row.done };

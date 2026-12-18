@@ -14,28 +14,12 @@ app.use("/docs", swaggerUi.serve, swaggerUi.setup(openapi));
 // Open (or create) tasks.db before accepting requests
 const repo = createSqliteRepository(openDatabase());
 
-// In-memory "database": lives only as long as the process does
-const SEED_TASKS = [
-  { id: 1, title: "Read the BE-01 brief", done: true },
-  { id: 2, title: "Build the CRUD endpoints", done: false },
-  { id: 3, title: "Publish to GitHub", done: false },
-];
-let tasks = SEED_TASKS.map((t) => ({ ...t }));
-
-function findTask(id) {
-  return tasks.find((t) => t.id === Number(id));
-}
-
 function notFound(res, id) {
   return res.status(404).json({ error: `Task ${id} not found` });
 }
 
 function isValidTitle(title) {
   return typeof title === "string" && title.trim().length > 0;
-}
-
-function nextId() {
-  return tasks.length ? Math.max(...tasks.map((t) => t.id)) + 1 : 1;
 }
 
 // Describes the API: the "front door"
@@ -68,9 +52,8 @@ app.get("/stats", async (req, res) => {
 });
 
 // Restore the 3 example tasks (handy for demos)
-app.post("/reset", (req, res) => {
-  tasks = SEED_TASKS.map((t) => ({ ...t }));
-  res.json(tasks);
+app.post("/reset", async (req, res) => {
+  res.json(await repo.reset());
 });
 
 // READ: one task by id
@@ -91,10 +74,7 @@ app.post("/tasks", async (req, res) => {
 });
 
 // UPDATE: change a task's title and/or done
-app.put("/tasks/:id", (req, res) => {
-  const task = findTask(req.params.id);
-  if (!task) return notFound(res, req.params.id);
-
+app.put("/tasks/:id", async (req, res) => {
   const body = req.body ?? {};
   const hasTitle = "title" in body;
   const hasDone = "done" in body;
@@ -109,16 +89,18 @@ app.put("/tasks/:id", (req, res) => {
     return res.status(400).json({ error: "done must be true or false" });
   }
 
-  if (hasTitle) task.title = body.title.trim();
-  if (hasDone) task.done = body.done;
+  const task = await repo.update(Number(req.params.id), {
+    title: hasTitle ? body.title.trim() : undefined,
+    done: hasDone ? body.done : undefined,
+  }); // UPDATE tasks SET ... WHERE id = ?
+  if (!task) return notFound(res, req.params.id);
   res.json(task);
 });
 
 // DELETE: remove a task
-app.delete("/tasks/:id", (req, res) => {
-  const task = findTask(req.params.id);
-  if (!task) return notFound(res, req.params.id);
-  tasks = tasks.filter((t) => t !== task);
+app.delete("/tasks/:id", async (req, res) => {
+  const deleted = await repo.remove(Number(req.params.id)); // DELETE FROM tasks WHERE id = ?
+  if (!deleted) return notFound(res, req.params.id);
   res.status(204).end();
 });
 
