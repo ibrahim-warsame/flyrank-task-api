@@ -22,11 +22,53 @@ function openDatabase(file = process.env.SQLITE_FILE || path.join(__dirname, "..
 
   // Seed only on the very first run: an empty table means a fresh database.
   const { count } = db.prepare("SELECT COUNT(*) AS count FROM tasks").get();
-  if (count === 0) {
-    const insert = db.prepare("INSERT INTO tasks (title, done) VALUES (?, ?)");
-    for (const t of SEED_TITLES) insert.run(t.title, t.done);
-  }
+  if (count === 0) seed(db);
   return db;
 }
 
-module.exports = { openDatabase };
+function seed(db) {
+  const insert = db.prepare("INSERT INTO tasks (title, done) VALUES (?, ?)");
+  for (const t of SEED_TITLES) insert.run(t.title, t.done);
+}
+
+// SQLite stores booleans as 0/1; the API speaks true/false.
+function toTask(row) {
+  return row ? { id: row.id, title: row.title, done: row.done === 1 } : null;
+}
+
+// Escape % and _ so a search for "50%" means the text "50%", not a wildcard.
+function escapeLike(text) {
+  return text.replace(/[\\%_]/g, (c) => "\\" + c);
+}
+
+function createSqliteRepository(db = openDatabase()) {
+  return {
+    name: "sqlite",
+
+    async list({ done, search } = {}) {
+      const where = [];
+      const params = [];
+      if (done !== undefined) {
+        where.push("done = ?");
+        params.push(done ? 1 : 0);
+      }
+      if (search) {
+        where.push("title LIKE ? ESCAPE '\\'");
+        params.push(`%${escapeLike(search)}%`);
+      }
+      const sql = `SELECT id, title, done FROM tasks${where.length ? " WHERE " + where.join(" AND ") : ""} ORDER BY id`;
+      return db.prepare(sql).all(...params).map(toTask);
+    },
+
+    async get(id) {
+      return toTask(db.prepare("SELECT id, title, done FROM tasks WHERE id = ?").get(id));
+    },
+
+    async stats() {
+      const row = db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(done), 0) AS done FROM tasks").get();
+      return { total: row.total, done: row.done, open: row.total - row.done };
+    },
+  };
+}
+
+module.exports = { openDatabase, createSqliteRepository };

@@ -1,7 +1,7 @@
 const express = require("express");
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./openapi.json");
-const { openDatabase } = require("./repositories/sqlite");
+const { openDatabase, createSqliteRepository } = require("./repositories/sqlite");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -10,6 +10,9 @@ app.use(express.json());
 
 // Interactive docs: every endpoint with a "Try it out" button
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(openapi));
+
+// Open (or create) tasks.db before accepting requests
+const repo = createSqliteRepository(openDatabase());
 
 // In-memory "database": lives only as long as the process does
 const SEED_TASKS = [
@@ -46,27 +49,22 @@ app.get("/health", (req, res) => {
 });
 
 // READ: all tasks, optionally filtered by ?done=true|false and ?search=word
-app.get("/tasks", (req, res) => {
+// The filtering now happens in SQL (WHERE done = ? / title LIKE ?).
+app.get("/tasks", async (req, res) => {
   const { done, search } = req.query;
-  let result = tasks;
-
-  if (done !== undefined) {
-    if (done !== "true" && done !== "false") {
-      return res.status(400).json({ error: "done must be true or false" });
-    }
-    result = result.filter((t) => t.done === (done === "true"));
+  if (done !== undefined && done !== "true" && done !== "false") {
+    return res.status(400).json({ error: "done must be true or false" });
   }
-  if (search) {
-    const needle = String(search).toLowerCase();
-    result = result.filter((t) => t.title.toLowerCase().includes(needle));
-  }
+  const result = await repo.list({
+    done: done === undefined ? undefined : done === "true",
+    search: search ? String(search) : undefined,
+  });
   res.json(result);
 });
 
 // Stats computed by the server, not just stored
-app.get("/stats", (req, res) => {
-  const done = tasks.filter((t) => t.done).length;
-  res.json({ total: tasks.length, done, open: tasks.length - done });
+app.get("/stats", async (req, res) => {
+  res.json(await repo.stats()); // COUNT() and SUM() in SQL
 });
 
 // Restore the 3 example tasks (handy for demos)
@@ -76,8 +74,8 @@ app.post("/reset", (req, res) => {
 });
 
 // READ: one task by id
-app.get("/tasks/:id", (req, res) => {
-  const task = findTask(req.params.id);
+app.get("/tasks/:id", async (req, res) => {
+  const task = await repo.get(Number(req.params.id));
   if (!task) return notFound(res, req.params.id);
   res.json(task);
 });
@@ -133,11 +131,6 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ error: "internal server error" });
 });
-
-// Open (or create) tasks.db before accepting requests
-const db = openDatabase();
-const { count } = db.prepare("SELECT COUNT(*) AS count FROM tasks").get();
-console.log(`SQLite ready: tasks.db has ${count} task(s)`);
 
 app.listen(PORT, () => {
   console.log(`Task API listening on http://localhost:${PORT}`);
