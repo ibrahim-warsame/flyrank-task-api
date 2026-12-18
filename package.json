@@ -1,7 +1,7 @@
 {
   "name": "flyrank-task-api",
   "version": "1.0.0",
-  "description": "BE-01: in-memory CRUD Task API with Express + Swagger UI",
+  "description": "FlyRank Task API: Express CRUD + Swagger UI, stored in SQLite (BE-02)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -15,6 +15,6 @@
     "swagger-ui-express": "^5.0.1"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.13"
   }
 }
