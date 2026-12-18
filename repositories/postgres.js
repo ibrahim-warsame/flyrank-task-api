@@ -62,6 +62,46 @@ async function createPostgresRepository(connectionString = process.env.DATABASE_
       return rows[0] ?? null;
     },
 
+    async create(title) {
+      // RETURNING hands back the new row, id included
+      const { rows } = await pool.query(
+        "INSERT INTO tasks (title, done) VALUES ($1, $2) RETURNING id, title, done",
+        [title, false]
+      );
+      return rows[0];
+    },
+
+    // Only the fields that were sent change; COALESCE keeps the old value for the rest.
+    async update(id, { title, done }) {
+      if (!Number.isInteger(id)) return null;
+      const { rows } = await pool.query(
+        `UPDATE tasks SET title = COALESCE($1, title), done = COALESCE($2, done)
+         WHERE id = $3 RETURNING id, title, done`,
+        [title ?? null, done ?? null, id]
+      );
+      return rows[0] ?? null; // null when no row has that id
+    },
+
+    async remove(id) {
+      if (!Number.isInteger(id)) return false;
+      const { rowCount } = await pool.query("DELETE FROM tasks WHERE id = $1", [id]);
+      return rowCount > 0;
+    },
+
+    // Restore the 3 example tasks; RESTART IDENTITY makes the ids start from 1 again
+    async reset() {
+      await pool.query("TRUNCATE tasks RESTART IDENTITY");
+      await seed(pool);
+      return this.list();
+    },
+
+    async stats() {
+      const { rows } = await pool.query(
+        "SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE done)::int AS done FROM tasks"
+      );
+      return { total: rows[0].total, done: rows[0].done, open: rows[0].total - rows[0].done };
+    },
+
     async close() {
       await pool.end();
     },
