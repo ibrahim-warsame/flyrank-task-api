@@ -1,6 +1,7 @@
 const express = require("express");
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./openapi.json");
+const { openDatabase } = require("./repositories/sqlite");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -132,6 +133,11 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ error: "internal server error" });
 });
+
+// Open (or create) tasks.db before accepting requests
+const db = openDatabase();
+const { count } = db.prepare("SELECT COUNT(*) AS count FROM tasks").get();
+console.log(`SQLite ready: tasks.db has ${count} task(s)`);
 
 app.listen(PORT, () => {
   console.log(`Task API listening on http://localhost:${PORT}`);

@@ -1,2 +1,6 @@
 node_modules/
 .env
+
+# SQLite database file (created on first run)
+tasks.db
+tasks.db-*
