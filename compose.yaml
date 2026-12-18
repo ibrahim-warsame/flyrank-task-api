@@ -1,0 +1,32 @@
+# One command for the whole stack: docker compose up
+# Values come from .env (copy .env.example first). Nothing secret is written here.
+services:
+  api:
+    build: .
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      PORT: 3000
+      # Inside the compose network the database host is the service name "db", not localhost
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/tasks
+    depends_on:
+      db:
+        condition: service_healthy # wait until Postgres accepts connections
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: tasks
+    ports:
+      - "5432:5432" # optional: lets psql / a GUI on your machine see the data
+    volumes:
+      - taskdata:/var/lib/postgresql/data # the volume is what survives "docker compose down"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tasks"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  taskdata:
