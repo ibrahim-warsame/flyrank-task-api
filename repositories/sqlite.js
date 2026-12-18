@@ -93,6 +93,10 @@ function createSqliteRepository(db = openDatabase()) {
       return this.list();
     },
 
+    async close() {
+      db.close();
+    },
+
     async stats() {
       const row = db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(done), 0) AS done FROM tasks").get();
       return { total: row.total, done: row.done, open: row.total - row.done };

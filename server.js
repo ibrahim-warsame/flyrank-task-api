@@ -1,7 +1,14 @@
 const express = require("express");
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./openapi.json");
-const { openDatabase, createSqliteRepository } = require("./repositories/sqlite");
+const { createRepository } = require("./repositories");
+
+// Settings and secrets come from .env (git-ignored), if the file exists
+try {
+  process.loadEnvFile();
+} catch {
+  // no .env file: use the real environment (Docker, CI) as it is
+}
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -11,8 +18,8 @@ app.use(express.json());
 // Interactive docs: every endpoint with a "Try it out" button
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(openapi));
 
-// Open (or create) tasks.db before accepting requests
-const repo = createSqliteRepository(openDatabase());
+// The storage engine is chosen at startup (see repositories/index.js)
+let repo;
 
 function notFound(res, id) {
   return res.status(404).json({ error: `Task ${id} not found` });
@@ -113,6 +120,14 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "internal server error" });
 });
 
-app.listen(PORT, () => {
-  console.log(`Task API listening on http://localhost:${PORT}`);
+async function start() {
+  repo = await createRepository();
+  app.listen(PORT, () => {
+    console.log(`Task API listening on http://localhost:${PORT} (storage: ${repo.name})`);
+  });
+}
+
+start().catch((err) => {
+  console.error("Could not start:", err.message);
+  process.exit(1);
 });
